@@ -19,6 +19,7 @@ Rails.application.routes.draw do
       end
 
       resources :employees
+      resources :cameras
     end
   end
 end

@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 const navItems = [
   { path: '/dashboard', label: 'Dashboard' },
   { path: '/employees', label: 'Employees' },
+  { path: '/cameras', label: 'Cameras' },
 ]
 
 export function AppLayout() {

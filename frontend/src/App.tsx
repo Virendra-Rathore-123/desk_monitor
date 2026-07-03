@@ -6,6 +6,7 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { EmployeesPage } from '@/features/employees/EmployeesPage'
 import { EditEmployeePage } from '@/features/employees/EditEmployeePage'
+import { CamerasPage } from '@/features/cameras/CamerasPage'
 import { AppLayout } from '@/components/layout/AppLayout'
 
 const queryClient = new QueryClient()
@@ -22,6 +23,7 @@ function App() {
                 <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/employees" element={<EmployeesPage />} />
                 <Route path="/employees/:id/edit" element={<EditEmployeePage />} />
+                <Route path="/cameras" element={<CamerasPage />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
