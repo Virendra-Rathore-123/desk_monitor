@@ -17,6 +17,8 @@ Rails.application.routes.draw do
       namespace :auth do
         get "me", to: "me#show"
       end
+
+      resources :employees
     end
   end
 end

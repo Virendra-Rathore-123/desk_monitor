@@ -125,7 +125,7 @@ GET    /api/v1/auth/me       # Authorization: Bearer <token>
 ## Features (Implementation Status)
 
 - [x] Authentication (admin login, logout, protected dashboard)
-- [ ] Employees CRUD
+- [x] Employees CRUD
 - [ ] Cameras CRUD
 - [ ] Desks CRUD
 - [ ] Desk Assignment
