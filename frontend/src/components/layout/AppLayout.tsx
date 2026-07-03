@@ -7,6 +7,7 @@ const navItems = [
   { path: '/dashboard', label: 'Dashboard' },
   { path: '/employees', label: 'Employees' },
   { path: '/cameras', label: 'Cameras' },
+  { path: '/desks', label: 'Desks' },
 ]
 
 export function AppLayout() {

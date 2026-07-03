@@ -1,135 +1,104 @@
 # AI Office Seat Monitoring System
 
-A web application for monitoring whether employees are sitting at their assigned desks. The system exposes APIs for an external AI detection service (Python/OpenCV/YOLO) to submit detection events.
+A web application for monitoring whether employees are sitting at their assigned desks. Exposes APIs for an external AI detection service (Python/OpenCV/YOLO) to submit detection events.
 
 ## Tech Stack
 
-### Backend
-- Ruby 3.3 / Rails 7.1 (API mode)
-- PostgreSQL
-- Redis + Sidekiq
-- Devise + devise-jwt (authentication)
-- Pundit (authorization)
-- RSpec + FactoryBot (testing)
+**Backend:** Ruby 3.3, Rails 7.1 (API), PostgreSQL, Redis, Sidekiq, Devise-JWT, Pundit, RSpec
 
-### Frontend
-- React 19 + TypeScript
-- Vite
-- React Router
-- TanStack Query
-- Tailwind CSS + shadcn-style UI components
-- Axios + React Hook Form
-
-## Prerequisites
-
-- Ruby 3.3+
-- Node.js 20+
-- PostgreSQL 12+
-- Redis 6+
+**Frontend:** React 19, TypeScript, Vite, TanStack Query, Tailwind CSS, ActionCable
 
 ## Setup
 
-### 1. Clone and install dependencies
-
 ```bash
+# Backend
 cd backend && bundle install
-cd ../frontend && npm install
-```
-
-### 2. Database setup
-
-```bash
-cd backend
 rails db:create db:migrate db:seed
+
+# Frontend
+cd frontend && npm install
 ```
 
-Default admin credentials (from seeds):
-- Email: `admin@deskmonitor.com`
-- Password: `password123`
+**Default admin:** `admin@deskmonitor.com` / `password123`
 
-### 3. Environment variables
+## Running
 
 ```bash
-# backend/.env (optional)
-REDIS_URL=redis://localhost:6379/0
-DEVISE_JWT_SECRET_KEY=your-secret-key
-CORS_ORIGINS=http://localhost:5173
+# Terminal 1 - Rails API
+cd backend && rails server -p 3000
 
-# frontend/.env (optional)
-VITE_API_URL=http://localhost:3000
+# Terminal 2 - Sidekiq
+cd backend && bundle exec sidekiq
+
+# Terminal 3 - React
+cd frontend && npm run dev
+
+# Terminal 4 - Attendance checker (every minute via cron)
+cd backend && bundle exec rake attendance:check_away
 ```
 
-## Running the Application
-
-### Rails API server
+## Tests
 
 ```bash
-cd backend
-rails server -p 3000
+cd backend && bundle exec rspec
 ```
 
-### React frontend
+## API Endpoints
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| POST | `/api/v1/auth/login` | No | Admin login |
+| DELETE | `/api/v1/auth/logout` | JWT | Logout |
+| GET | `/api/v1/dashboard` | JWT | Dashboard stats |
+| CRUD | `/api/v1/employees` | JWT | Employee management |
+| CRUD | `/api/v1/cameras` | JWT | Camera management |
+| CRUD | `/api/v1/desks` | JWT | Desk management |
+| POST | `/api/v1/desk_assignments` | JWT | Assign employee to desk |
+| POST | `/api/v1/detections` | No | AI detection events |
+
+### Detection API (external AI service)
 
 ```bash
-cd frontend
-npm run dev
+curl -X POST http://localhost:3000/api/v1/detections \
+  -H "Content-Type: application/json" \
+  -d '{
+    "employee_id": 1,
+    "camera_id": 1,
+    "desk_id": 1,
+    "status": "present",
+    "confidence": 0.95,
+    "detected_at": "2026-07-03T10:30:00Z"
+  }'
 ```
 
-Visit http://localhost:5173
+## Features
 
-### Sidekiq
-
-```bash
-cd backend
-bundle exec sidekiq
-```
-
-## Running Tests
-
-```bash
-cd backend
-bundle exec rspec
-```
+- [x] Authentication (JWT)
+- [x] Employees CRUD with photo upload
+- [x] Cameras CRUD
+- [x] Desks CRUD with polygon coordinates
+- [x] Desk assignment (one active per employee)
+- [x] Detection API
+- [x] Attendance tracking (present/away)
+- [x] Notifications (away timeout, default 5 min)
+- [x] Dashboard with real-time updates (ActionCable + polling)
 
 ## Project Structure
 
 ```
 desk_monitor/
-├── backend/                 # Rails API
+├── backend/
 │   ├── app/
-│   │   ├── controllers/
-│   │   │   └── api/v1/      # Versioned API controllers
+│   │   ├── controllers/api/v1/
 │   │   ├── models/
-│   │   ├── policies/        # Pundit authorization
-│   │   ├── services/        # Business logic (service objects)
-│   │   └── jobs/            # Sidekiq background jobs
-│   └── spec/                # RSpec tests
-├── frontend/                # React SPA
-│   └── src/
-│       ├── components/ui/   # Reusable UI components
-│       └── features/        # Feature-based modules
-│           ├── auth/
-│           └── dashboard/
-└── docs/
-    └── superpowers/plans/   # Implementation plans
+│   │   ├── policies/
+│   │   ├── services/
+│   │   └── jobs/attendance/
+│   └── spec/
+└── frontend/src/features/
+    ├── auth/
+    ├── dashboard/
+    ├── employees/
+    ├── cameras/
+    └── desks/
 ```
-
-## API Authentication
-
-```
-POST   /api/v1/auth/login    # { admin: { email, password } }
-DELETE /api/v1/auth/logout   # Authorization: Bearer <token>
-GET    /api/v1/auth/me       # Authorization: Bearer <token>
-```
-
-## Features (Implementation Status)
-
-- [x] Authentication (admin login, logout, protected dashboard)
-- [x] Employees CRUD
-- [ ] Cameras CRUD
-- [ ] Desks CRUD
-- [ ] Desk Assignment
-- [ ] Detection API
-- [ ] Attendance Logic
-- [ ] Notifications
-- [ ] Dashboard (real-time updates)

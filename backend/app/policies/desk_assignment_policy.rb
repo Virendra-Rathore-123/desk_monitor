@@ -1,0 +1,2 @@
+class DeskAssignmentPolicy < ApplicationPolicy
+end
