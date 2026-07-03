@@ -1,104 +1,132 @@
 # AI Office Seat Monitoring System
 
-A web application for monitoring whether employees are sitting at their assigned desks. Exposes APIs for an external AI detection service (Python/OpenCV/YOLO) to submit detection events.
+End-to-end desk presence monitoring: admin UI, Rails API, Python YOLO detection service, and real-time dashboard.
 
-## Tech Stack
+## Architecture
 
-**Backend:** Ruby 3.3, Rails 7.1 (API), PostgreSQL, Redis, Sidekiq, Devise-JWT, Pundit, RSpec
+```
+┌─────────────┐     RTSP      ┌──────────────────┐     REST API    ┌─────────────┐
+│   Cameras   │──────────────▶│ detection_service │──────────────▶│ Rails API   │
+└─────────────┘               │ (Python/YOLO)     │               └──────┬──────┘
+                              └──────────────────┘                      │
+┌─────────────┐                                                         │
+│ React Admin │◀────────────────────────────────────────────────────────┘
+└─────────────┘              JWT + ActionCable
+```
 
-**Frontend:** React 19, TypeScript, Vite, TanStack Query, Tailwind CSS, ActionCable
-
-## Setup
+## Quick start (Docker)
 
 ```bash
-# Backend
+docker compose up --build
+```
+
+- Admin UI: http://localhost:5173
+- API: http://localhost:3000
+- Login: `admin@deskmonitor.com` / `password123`
+
+## Manual setup
+
+### 1. Backend
+
+```bash
 cd backend && bundle install
 rails db:create db:migrate db:seed
-
-# Frontend
-cd frontend && npm install
+DETECTION_API_KEY=dev-detection-key rails server -p 3000
 ```
 
-**Default admin:** `admin@deskmonitor.com` / `password123`
-
-## Running
+### 2. Sidekiq + attendance checker
 
 ```bash
-# Terminal 1 - Rails API
-cd backend && rails server -p 3000
-
-# Terminal 2 - Sidekiq
-cd backend && bundle exec sidekiq
-
-# Terminal 3 - React
-cd frontend && npm run dev
-
-# Terminal 4 - Attendance checker (every minute via cron)
-cd backend && bundle exec rake attendance:check_away
+bundle exec sidekiq
+# Schedule every minute:
+bundle exec rake attendance:check_away
 ```
+
+### 3. Frontend
+
+```bash
+cd frontend && npm install && npm run dev
+```
+
+### 4. Python detection service
+
+```bash
+cd detection_service
+python3 -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+python main.py
+```
+
+See [detection_service/README.md](detection_service/README.md) for details.
+
+## A-to-Z workflow
+
+### Step 1 — Configure in admin UI
+
+1. **Employees** — add staff with photos
+2. **Cameras** — add name, location, RTSP URL (`rtsp://...` or local video path for testing)
+3. **Desks** — draw polygon coordinates for each desk region on the camera frame
+4. **Assign** — link each employee to their desk (Desks page)
+
+### Step 2 — Start detection service
+
+```bash
+cd detection_service && python main.py
+```
+
+The service will:
+- Fetch config from `GET /api/v1/detection_config`
+- Read camera frames
+- Run YOLOv8 person detection
+- Check if person center is inside desk polygon
+- Post `present` or `away` to Rails
+- Mark cameras online/offline
+
+### Step 3 — Monitor dashboard
+
+- **Present / Away** counts update in real time
+- **Notifications** when someone is away > 5 minutes
+- **Camera offline** alerts when stream fails
+
+## Environment variables
+
+| Variable | Where | Default |
+|----------|-------|---------|
+| `DETECTION_API_KEY` | Rails + Python | `dev-detection-key` |
+| `AWAY_THRESHOLD_MINUTES` | Rails | `5` |
+| `DETECTION_POLL_INTERVAL` | Python | `5` |
+| `DETECTION_CONFIDENCE_THRESHOLD` | Python | `0.5` |
+| `MOCK_DETECTION` | Python | `false` |
+
+## API endpoints
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| POST | `/api/v1/auth/login` | — | Admin login |
+| GET | `/api/v1/dashboard` | JWT | Dashboard stats |
+| CRUD | `/api/v1/employees` | JWT | Employees |
+| CRUD | `/api/v1/cameras` | JWT | Cameras |
+| CRUD | `/api/v1/desks` | JWT | Desks |
+| POST | `/api/v1/desk_assignments` | JWT | Assign desk |
+| GET | `/api/v1/detection_config` | API Key | Config for Python service |
+| POST | `/api/v1/detections` | API Key | Submit detection |
+| PATCH | `/api/v1/cameras/:id/health` | API Key | Camera online/offline |
+
+Detection API key header: `X-Detection-Api-Key: dev-detection-key`
 
 ## Tests
 
 ```bash
-cd backend && bundle exec rspec
+cd backend && bundle exec rspec   # 74 examples
 ```
 
-## API Endpoints
-
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| POST | `/api/v1/auth/login` | No | Admin login |
-| DELETE | `/api/v1/auth/logout` | JWT | Logout |
-| GET | `/api/v1/dashboard` | JWT | Dashboard stats |
-| CRUD | `/api/v1/employees` | JWT | Employee management |
-| CRUD | `/api/v1/cameras` | JWT | Camera management |
-| CRUD | `/api/v1/desks` | JWT | Desk management |
-| POST | `/api/v1/desk_assignments` | JWT | Assign employee to desk |
-| POST | `/api/v1/detections` | No | AI detection events |
-
-### Detection API (external AI service)
-
-```bash
-curl -X POST http://localhost:3000/api/v1/detections \
-  -H "Content-Type: application/json" \
-  -d '{
-    "employee_id": 1,
-    "camera_id": 1,
-    "desk_id": 1,
-    "status": "present",
-    "confidence": 0.95,
-    "detected_at": "2026-07-03T10:30:00Z"
-  }'
-```
-
-## Features
-
-- [x] Authentication (JWT)
-- [x] Employees CRUD with photo upload
-- [x] Cameras CRUD
-- [x] Desks CRUD with polygon coordinates
-- [x] Desk assignment (one active per employee)
-- [x] Detection API
-- [x] Attendance tracking (present/away)
-- [x] Notifications (away timeout, default 5 min)
-- [x] Dashboard with real-time updates (ActionCable + polling)
-
-## Project Structure
+## Project structure
 
 ```
 desk_monitor/
-├── backend/
-│   ├── app/
-│   │   ├── controllers/api/v1/
-│   │   ├── models/
-│   │   ├── policies/
-│   │   ├── services/
-│   │   └── jobs/attendance/
-│   └── spec/
-└── frontend/src/features/
-    ├── auth/
-    ├── dashboard/
-    ├── employees/
-    ├── cameras/
-    └── desks/
+├── backend/           # Rails API
+├── frontend/          # React admin UI
+├── detection_service/ # Python YOLO detection
+└── docker-compose.yml
 ```

@@ -1,0 +1,73 @@
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: desk_monitor_development
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  backend:
+    build: ./backend
+    command: bash -c "bundle exec rails db:prepare && bundle exec rails server -b 0.0.0.0 -p 3000"
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgres://postgres@postgres:5432/desk_monitor_development
+      REDIS_URL: redis://redis:6379/0
+      DETECTION_API_KEY: dev-detection-key
+      RAILS_ENV: development
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./backend:/app
+
+  sidekiq:
+    build: ./backend
+    command: bundle exec sidekiq
+    environment:
+      DATABASE_URL: postgres://postgres@postgres:5432/desk_monitor_development
+      REDIS_URL: redis://redis:6379/0
+      DETECTION_API_KEY: dev-detection-key
+    depends_on:
+      - postgres
+      - redis
+      - backend
+    volumes:
+      - ./backend:/app
+
+  frontend:
+    image: node:20
+    working_dir: /app
+    command: sh -c "npm install && npm run dev -- --host"
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: http://localhost:3000
+    volumes:
+      - ./frontend:/app
+    depends_on:
+      - backend
+
+  detection:
+    build: ./detection_service
+    environment:
+      RAILS_API_URL: http://backend:3000
+      DETECTION_API_KEY: dev-detection-key
+      DETECTION_POLL_INTERVAL: 5
+      MOCK_DETECTION: "true"
+    depends_on:
+      - backend
+    volumes:
+      - ./detection_service:/app
+
+volumes:
+  postgres_data:

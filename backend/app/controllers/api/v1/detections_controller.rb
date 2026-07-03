@@ -1,6 +1,8 @@
 module Api
   module V1
     class DetectionsController < ApplicationController
+      include DetectionApiAuthenticatable
+
       def create
         result = Detections::ProcessService.call(
           employee_id: detection_params[:employee_id],

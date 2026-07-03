@@ -20,8 +20,10 @@ Rails.application.routes.draw do
       end
 
       get "dashboard", to: "dashboard#show"
+      get "detection_config", to: "detection_config#show"
       resources :employees
       resources :cameras
+      patch "cameras/:camera_id/health", to: "camera_health#update"
       resources :desks
       resources :desk_assignments, only: [:index, :create, :destroy]
       resources :detections, only: [:create]

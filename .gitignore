@@ -15,6 +15,11 @@ backend/config/master.key
 # Frontend
 frontend/dist/
 frontend/.env
+detection_service/venv/
+detection_service/__pycache__/
+detection_service/.env
+
+# Frontend (continued)
 
 # OS
 .DS_Store
