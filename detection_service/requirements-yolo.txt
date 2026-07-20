@@ -1,0 +1,3 @@
+# Optional: YOLO detection (~800MB PyTorch download)
+# Install with: ./setup.sh --yolo
+ultralytics>=8.0.0

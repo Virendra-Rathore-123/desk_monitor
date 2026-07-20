@@ -23,6 +23,7 @@ Rails.application.routes.draw do
       get "detection_config", to: "detection_config#show"
       resources :employees
       resources :cameras
+      get "cameras/:camera_id/snapshot", to: "camera_snapshots#show"
       patch "cameras/:camera_id/health", to: "camera_health#update"
       resources :desks
       resources :desk_assignments, only: [:index, :create, :destroy]

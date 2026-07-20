@@ -4,6 +4,7 @@ export interface Camera {
   location: string
   rtsp_url: string
   status: 'online' | 'offline'
+  video_filename?: string | null
 }
 
 export interface CameraFormData {
@@ -11,4 +12,5 @@ export interface CameraFormData {
   location: string
   rtsp_url: string
   status: 'online' | 'offline'
+  video?: File | null
 }

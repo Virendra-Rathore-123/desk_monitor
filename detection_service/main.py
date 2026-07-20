@@ -28,15 +28,18 @@ def group_desks_by_camera(desks):
 
 def process_camera(client, detector, camera, desks):
     camera_id = camera["id"]
-    rtsp_url = camera["rtsp_url"]
 
-    frame = detector.read_frame(rtsp_url)
-    if frame is None:
-        logger.warning("Camera %s (%s): cannot read frame", camera_id, camera["name"])
-        client.update_camera_health(camera_id, "offline")
-        return
-
-    client.update_camera_health(camera_id, "online")
+    if config.MOCK_DETECTION:
+        frame = detector.mock_frame()
+        client.update_camera_health(camera_id, "online")
+        logger.debug("Camera %s (%s): mock mode — skipping RTSP", camera_id, camera["name"])
+    else:
+        frame = detector.read_frame(camera["rtsp_url"])
+        if frame is None:
+            logger.warning("Camera %s (%s): cannot read frame", camera_id, camera["name"])
+            client.update_camera_health(camera_id, "offline")
+            return
+        client.update_camera_health(camera_id, "online")
 
     for desk in desks:
         result = detector.check_desk(frame, desk)
@@ -62,6 +65,10 @@ def process_camera(client, detector, camera, desks):
 def run_loop():
     client = RailsClient()
     detector = DeskDetector()
+
+    from snapshot_server import start_snapshot_server
+
+    start_snapshot_server(detector)
 
     logger.info("Detection service started (poll every %ss)", config.POLL_INTERVAL)
     logger.info("Rails API: %s", config.RAILS_API_URL)

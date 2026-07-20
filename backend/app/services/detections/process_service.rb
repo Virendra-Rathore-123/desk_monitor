@@ -24,10 +24,28 @@ module Detections
         detected_at: detected_at
       )
 
-      employee.update!(
-        attendance_status: status,
-        last_seen_at: detected_at
-      )
+      employee_attrs = { attendance_status: status }
+      if status == "present"
+        employee_attrs[:last_seen_at] = detected_at
+        employee.notifications.unread.where(notification_type: "attendance").update_all(read_at: Time.current)
+      end
+      employee.update!(employee_attrs)
+
+      if status == "away"
+        last_seen = employee.last_seen_at
+        away_duration = last_seen ? (Time.current - last_seen) : 999999
+        threshold_seconds = ENV.fetch("AWAY_THRESHOLD_SECONDS", "1").to_i
+
+        if away_duration >= threshold_seconds
+          unless Notification.unread.exists?(employee_id: employee.id, notification_type: "attendance")
+            Notification.create!(
+              employee: employee,
+              message: "#{employee.name} has been away for more than #{threshold_seconds} seconds.",
+              notification_type: "attendance"
+            )
+          end
+        end
+      end
 
       DashboardChannel.broadcast_update
       ServiceResult::Result.success(record: detection)

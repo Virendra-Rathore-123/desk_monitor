@@ -50,13 +50,33 @@ cd frontend && npm install && npm run dev
 
 ### 4. Python detection service
 
+**First time on Ubuntu/Debian** — install pip and venv:
+
+```bash
+sudo apt update
+sudo apt install python3-pip python3-venv
+```
+
+Then:
+
 ```bash
 cd detection_service
-python3 -m venv venv && source venv/bin/activate
+./setup.sh      # creates venv, installs deps
+./run.sh        # starts detection loop
+```
+
+Or without the helper scripts:
+
+```bash
+cd detection_service
+python3 -m venv venv
+source venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
 python main.py
 ```
+
+> **Alternative:** `docker compose up detection` — no local Python setup needed.
 
 See [detection_service/README.md](detection_service/README.md) for details.
 

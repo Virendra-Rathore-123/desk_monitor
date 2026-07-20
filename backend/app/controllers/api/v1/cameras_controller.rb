@@ -28,6 +28,11 @@ module Api
       def update
         authorize @camera
 
+        # If switching back to a live stream, purge the attached video
+        if camera_params[:rtsp_url].present? && camera_params[:rtsp_url] != "file_upload"
+          @camera.video.purge_later if @camera.video.attached?
+        end
+
         if @camera.update(camera_params)
           render json: { camera: camera_json(@camera) }
         else
@@ -50,7 +55,7 @@ module Api
       end
 
       def camera_params
-        params.require(:camera).permit(:name, :location, :rtsp_url, :status)
+        params.require(:camera).permit(:name, :location, :rtsp_url, :status, :video)
       end
 
       def camera_json(camera)
@@ -58,8 +63,9 @@ module Api
           id: camera.id,
           name: camera.name,
           location: camera.location,
-          rtsp_url: camera.rtsp_url,
-          status: camera.status
+          rtsp_url: camera.video.attached? ? "file_upload" : camera.rtsp_url,
+          status: camera.status,
+          video_filename: camera.video.attached? ? camera.video.filename.to_s : nil
         }
       end
     end

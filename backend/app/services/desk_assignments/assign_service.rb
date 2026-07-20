@@ -14,6 +14,7 @@ module DeskAssignments
 
       ActiveRecord::Base.transaction do
         employee.desk_assignments.active.update_all(active: false, updated_at: Time.current)
+        desk.desk_assignments.active.update_all(active: false, updated_at: Time.current)
         assignment = employee.desk_assignments.create!(desk: desk, active: true)
       end
 

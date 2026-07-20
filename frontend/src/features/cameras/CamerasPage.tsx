@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Camera, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Camera, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCameras, useCreateCamera, useDeleteCamera, useUpdateCamera } from './hooks'
+import { CameraSnapshot } from '@/components/cameras/CameraSnapshot'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -12,11 +13,18 @@ import type { Camera as CameraType } from './types'
 const schema = z.object({
   name: z.string().min(1, 'Name is required'),
   location: z.string().min(1, 'Location is required'),
-  rtsp_url: z.string().min(1, 'RTSP URL is required'),
+  source_type: z.enum(['rtsp', 'video']),
+  rtsp_url: z.string().optional(),
   status: z.enum(['online', 'offline']),
+}).refine((data) => {
+  if (data.source_type === 'rtsp' && !data.rtsp_url) {
+    return false
+  }
+  return true
+}, {
+  message: 'RTSP URL is required for live streams',
+  path: ['rtsp_url'],
 })
-
-type FormData = z.infer<typeof schema>
 
 function CameraForm({
   initial,
@@ -25,17 +33,41 @@ function CameraForm({
   isSubmitting,
 }: {
   initial?: CameraType
-  onSubmit: (data: FormData) => Promise<void>
+  onSubmit: (data: any) => Promise<void>
   onCancel: () => void
   isSubmitting?: boolean
 }) {
-  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
+  const [videoFile, setVideoFile] = useState<File | null>(null)
+  
+  const defaultSourceType = initial?.video_filename ? 'video' : 'rtsp'
+  const defaultRtspUrl = initial?.video_filename ? '' : (initial?.rtsp_url ?? '')
+
+  const { register, handleSubmit, watch, formState: { errors } } = useForm<any>({
     resolver: zodResolver(schema),
-    defaultValues: initial ?? { name: '', location: '', rtsp_url: '', status: 'online' },
+    defaultValues: {
+      name: initial?.name ?? '',
+      location: initial?.location ?? '',
+      source_type: defaultSourceType,
+      rtsp_url: defaultRtspUrl,
+      status: initial?.status ?? 'online',
+    },
   })
 
+  const sourceType = watch('source_type')
+
+  const handleFormSubmit = (data: any) => {
+    if (data.source_type === 'video' && !initial?.video_filename && !videoFile) {
+      alert('Please select a video file to upload.')
+      return
+    }
+    onSubmit({
+      ...data,
+      video: data.source_type === 'video' ? videoFile : null,
+    })
+  }
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
       <div className="space-y-2">
         <label className="text-sm font-medium">Name</label>
         <Input {...register('name')} />
@@ -46,11 +78,47 @@ function CameraForm({
         <Input {...register('location')} />
         {errors.location && <p className="text-sm text-destructive">{errors.location.message}</p>}
       </div>
+
       <div className="space-y-2">
-        <label className="text-sm font-medium">RTSP URL</label>
-        <Input {...register('rtsp_url')} />
-        {errors.rtsp_url && <p className="text-sm text-destructive">{errors.rtsp_url.message}</p>}
+        <label className="text-sm font-medium block">Source Type</label>
+        <div className="flex gap-4">
+          <label className="flex items-center gap-2 text-sm font-normal cursor-pointer">
+            <input type="radio" value="rtsp" {...register('source_type')} />
+            Live RTSP Stream
+          </label>
+          <label className="flex items-center gap-2 text-sm font-normal cursor-pointer">
+            <input type="radio" value="video" {...register('source_type')} />
+            Recorded Video File (Testing)
+          </label>
+        </div>
       </div>
+
+      {sourceType === 'rtsp' ? (
+        <div className="space-y-2">
+          <label className="text-sm font-medium">RTSP URL</label>
+          <Input {...register('rtsp_url')} placeholder="rtsp://..." />
+          {errors.rtsp_url && <p className="text-sm text-destructive">{errors.rtsp_url.message}</p>}
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <label className="text-sm font-medium">Recorded Video File</label>
+          <input
+            type="file"
+            accept="video/*"
+            className="flex h-10 w-full rounded-md border border-border bg-card px-3 py-1.5 text-sm file:border-0 file:bg-transparent file:text-sm file:font-medium"
+            onChange={(e) => setVideoFile(e.target.files?.[0] || null)}
+          />
+          {initial?.video_filename && !videoFile && (
+            <p className="text-xs text-muted-foreground mt-1">
+              Current video: <span className="font-semibold">{initial.video_filename}</span> (leave empty to keep)
+            </p>
+          )}
+          {!initial?.video_filename && !videoFile && (
+            <p className="text-xs text-destructive mt-1">Please select a video file</p>
+          )}
+        </div>
+      )}
+
       <div className="space-y-2">
         <label className="text-sm font-medium">Status</label>
         <select {...register('status')} className="flex h-10 w-full rounded-md border border-border bg-card px-3 text-sm">
@@ -72,6 +140,7 @@ export function CamerasPage() {
   const deleteCamera = useDeleteCamera()
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<CameraType | null>(null)
+  const [previewId, setPreviewId] = useState<number | null>(null)
   const updateCamera = useUpdateCamera(editing?.id ?? 0)
 
   if (isLoading) {
@@ -109,16 +178,37 @@ export function CamerasPage() {
             </tr></thead>
             <tbody>
               {cameras.map((c) => (
-                <tr key={c.id} className="border-b border-border last:border-0">
-                  <td className="p-4 font-medium">{c.name}</td>
-                  <td className="p-4">{c.location}</td>
-                  <td className="p-4 font-mono text-xs">{c.rtsp_url}</td>
-                  <td className="p-4"><span className={`rounded-full px-2 py-1 text-xs ${c.status === 'online' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>{c.status}</span></td>
-                  <td className="p-4"><div className="flex justify-end gap-2">
-                    <Button variant="ghost" size="sm" onClick={() => { setShowForm(false); setEditing(c) }}><Pencil className="h-4 w-4" /></Button>
-                    <Button variant="ghost" size="sm" onClick={() => confirm(`Delete ${c.name}?`) && deleteCamera.mutate(c.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                  </div></td>
-                </tr>
+                <Fragment key={c.id}>
+                  <tr className="border-b border-border last:border-0">
+                    <td className="p-4 font-medium">{c.name}</td>
+                    <td className="p-4">{c.location}</td>
+                    <td className="p-4 font-mono text-xs">
+                      {c.video_filename ? (
+                        <span className="rounded bg-primary/10 px-2 py-0.5 text-xs text-primary font-sans font-medium">
+                          Recorded Video: {c.video_filename}
+                        </span>
+                      ) : (
+                        c.rtsp_url
+                      )}
+                    </td>
+                    <td className="p-4"><span className={`rounded-full px-2 py-1 text-xs ${c.status === 'online' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>{c.status}</span></td>
+                    <td className="p-4"><div className="flex justify-end gap-2">
+                      <Button variant="ghost" size="sm" onClick={() => setPreviewId(previewId === c.id ? null : c.id)} title={previewId === c.id ? 'Hide live view' : 'Show live view'}>
+                        {previewId === c.id ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => { setShowForm(false); setEditing(c) }}><Pencil className="h-4 w-4" /></Button>
+                      <Button variant="ghost" size="sm" onClick={() => confirm(`Delete ${c.name}?`) && deleteCamera.mutate(c.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                    </div></td>
+                  </tr>
+                  {previewId === c.id && (
+                    <tr key={`${c.id}-preview`} className="border-b border-border bg-muted/10">
+                      <td colSpan={5} className="p-4">
+                        <p className="mb-2 text-sm font-medium">Live view — {c.name}</p>
+                        <CameraSnapshot cameraId={c.id} live className="max-h-96 w-full rounded-md border border-border object-contain" />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>

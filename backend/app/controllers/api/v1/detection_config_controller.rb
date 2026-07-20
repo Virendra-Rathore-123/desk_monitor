@@ -26,7 +26,7 @@ module Api
         {
           id: camera.id,
           name: camera.name,
-          rtsp_url: camera.rtsp_url,
+          rtsp_url: camera.video.attached? ? ActiveStorage::Blob.service.path_for(camera.video.key) : camera.rtsp_url,
           status: camera.status
         }
       end

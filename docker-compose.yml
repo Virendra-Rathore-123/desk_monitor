@@ -16,19 +16,20 @@ services:
 
   backend:
     build: ./backend
-    command: bash -c "bundle exec rails db:prepare && bundle exec rails server -b 0.0.0.0 -p 3000"
+    command: bash -c "bundle exec rails db:prepare && bundle exec rails db:seed && bundle exec rails server -b 0.0.0.0 -p 3000"
     ports:
       - "3000:3000"
     environment:
       DATABASE_URL: postgres://postgres@postgres:5432/desk_monitor_development
       REDIS_URL: redis://redis:6379/0
       DETECTION_API_KEY: dev-detection-key
+      DETECTION_SNAPSHOT_URL: http://detection:5050
       RAILS_ENV: development
     depends_on:
       - postgres
       - redis
     volumes:
-      - ./backend:/app
+      - ./backend:/rails
 
   sidekiq:
     build: ./backend
@@ -42,7 +43,7 @@ services:
       - redis
       - backend
     volumes:
-      - ./backend:/app
+      - ./backend:/rails
 
   frontend:
     image: node:20
@@ -59,15 +60,19 @@ services:
 
   detection:
     build: ./detection_service
+    ports:
+      - "5050:5050"
     environment:
       RAILS_API_URL: http://backend:3000
       DETECTION_API_KEY: dev-detection-key
       DETECTION_POLL_INTERVAL: 5
-      MOCK_DETECTION: "true"
+      MOCK_DETECTION: "false"
+      SNAPSHOT_PORT: 5050
     depends_on:
       - backend
     volumes:
       - ./detection_service:/app
+      - ./backend/storage:/rails/storage:ro
 
 volumes:
   postgres_data:
